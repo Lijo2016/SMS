@@ -1,240 +1,373 @@
+```html
 <!DOCTYPE html>
 <html lang="hu">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Morse SMS Studio</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TeleData – FSK Modem</title>
 <style>
 *{box-sizing:border-box}
 body{
-  margin:0;background:#0b1220;color:#e5e7eb;
-  font-family:Arial,sans-serif;padding:25px;
+ margin:0;background:#0b1220;color:#e5e7eb;
+ font-family:Arial;padding:20px
 }
 main{max-width:850px;margin:auto}
-header{text-align:center;margin:25px 0 35px}
-header h1{font-size:32px;color:#38bdf8;margin:0}
-header p{color:#94a3b8}
+header{text-align:center;padding:20px}
+h1{color:#38bdf8;margin:0;font-size:32px}
+.sub{color:#94a3b8}
 .panel{
- background:#151f31;border:1px solid #29384f;
- border-radius:15px;padding:22px;margin-bottom:18px;
+ background:#162235;border:1px solid #34445e;
+ border-radius:14px;padding:20px;margin:15px 0
 }
-label{display:block;color:#a5b4fc;margin-bottom:10px}
-textarea{
- width:100%;height:130px;resize:vertical;
- background:#0b1220;color:white;border:1px solid #34445e;
- border-radius:9px;padding:15px;font-size:17px;
- outline:none;
-}
-textarea:focus{border-color:#38bdf8}
-input[type=range]{width:100%;accent-color:#38bdf8}
-.value{color:#38bdf8;font-weight:bold}
-.settings{display:grid;grid-template-columns:1fr 1fr;gap:25px}
+.tabs{display:flex;gap:10px}
 button{
- border:0;border-radius:9px;padding:13px 20px;
- font-size:15px;font-weight:bold;cursor:pointer;
+ padding:13px 17px;border:0;border-radius:8px;
+ background:#334155;color:white;font-weight:bold;
+ cursor:pointer
 }
-.primary{background:#0284c7;color:white}
-.secondary{background:#334155;color:white}
-.danger{background:#991b1b;color:white}
-.buttons{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-#output{
- min-height:100px;background:#0b1220;padding:17px;
- border-radius:9px;color:#38bdf8;font-size:21px;
- line-height:1.8;overflow-wrap:anywhere;
- font-family:monospace;
+button.active,.primary{background:#0284c7}
+button.stop{background:#991b1b}
+button:disabled{opacity:.4}
+textarea{
+ width:100%;height:130px;padding:14px;
+ background:#0b1220;color:white;border:1px solid #475569;
+ border-radius:9px;font-size:16px;resize:vertical
 }
-small{color:#94a3b8}
-footer{text-align:center;color:#64748b;margin:25px}
-@media(max-width:550px){.settings{grid-template-columns:1fr}}
+input[type=range]{width:100%;accent-color:#38bdf8}
+input[type=number]{
+ background:#0b1220;color:white;border:1px solid #475569;
+ border-radius:7px;padding:9px;width:100%
+}
+label{display:block;color:#a5b4fc;margin:14px 0 7px}
+.value{color:#38bdf8;font-weight:bold}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:15px}
+.output{
+ background:#080f1c;border-radius:9px;padding:15px;
+ min-height:75px;white-space:pre-wrap;overflow-wrap:anywhere;
+ font-family:monospace;color:#38bdf8
+}
+.status{color:#94a3b8;margin-top:14px;font-size:14px}
+.hidden{display:none}
+footer{text-align:center;color:#64748b;padding:20px}
+@media(max-width:550px){.grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <main>
 <header>
-<h1>📡 MORSE SMS STUDIO</h1>
-<p>Szöveg → Morse-kód → Hangjel</p>
+<h1>TELEDATA</h1>
+<p class="sub">Digitális hangátviteli rendszer · FSK MODEM</p>
 </header>
 
 <div class="panel">
-<label>SMS / Üzenet szövege</label>
-<textarea id="message" placeholder="Írd ide az üzenetedet...">HELLO WORLD</textarea>
-<div class="buttons">
-<button class="secondary" onclick="convert()">Kódolás</button>
-<button class="secondary" onclick="document.getElementById('message').value='';convert()">Törlés</button>
+<div class="tabs">
+<button id="sendTab" class="active" onclick="mode('send')">📤 ADÓ</button>
+<button id="receiveTab" onclick="mode('receive')">📥 VEVŐ</button>
 </div>
 </div>
 
 <div class="panel">
-<h3>⚙️ Hangbeállítások</h3>
-<div class="settings">
+<h3>⚙️ Átviteli beállítások</h3>
+<div class="grid">
 <div>
-<label>Frekvencia: <span class="value" id="freqValue">600 Hz</span></label>
-<input id="freq" type="range" min="100" max="2000" value="600" oninput="freqValue.textContent=this.value+' Hz'">
+<label>0 frekvencia (Hz)</label>
+<input id="f0" type="number" value="2200" min="500" max="3000">
 </div>
 <div>
-<label>Sebesség: <span class="value" id="speedValue">15 WPM</span></label>
-<input id="speed" type="range" min="5" max="40" value="15" oninput="speedValue.textContent=this.value+' WPM'">
+<label>1 frekvencia (Hz)</label>
+<input id="f1" type="number" value="1200" min="500" max="3000">
 </div>
 </div>
-<p><small>WPM = szó/perc. Nagyobb érték = gyorsabb Morse-adás.</small></p>
+<label>Átviteli sebesség: <span id="rateVal" class="value">28 bit/s</span></label>
+<input id="rate" type="range" min="10" max="60" value="28"
+ oninput="rateVal.textContent=this.value+' bit/s'">
+<p class="status">A telefonos átvitelhez kezdetben 20–30 bit/s értéket ajánlok.</p>
 </div>
+
+<section id="sender">
+<div class="panel">
+<h3>📤 Üzenet küldése</h3>
+<label>Üzenet szövege</label>
+<textarea id="message" placeholder="Írd be az üzenetet...">HELLO! EZ EGY TESZTÜZENET.</textarea>
+<div class="buttons">
+<button class="primary" id="sendBtn" onclick="sendData()">▶ KÜLDÉS</button>
+<button class="stop" onclick="stopSend()">■ LEÁLLÍTÁS</button>
+</div>
+<label>Adatfolyam</label>
+<div id="sendInfo" class="output">Készen áll.</div>
+<p id="sendStatus" class="status">Várakozás az adásra.</p>
+</div>
+</section>
+
+<section id="receiver" class="hidden">
+<div class="panel">
+<h3>📥 Üzenet fogadása</h3>
+<p class="status">Engedélyezd a mikrofont, majd indítsd el a fogadást. Az adás befejezése után állítsd le a felvételt a dekódoláshoz.</p>
+<div class="buttons">
+<button class="primary" id="recBtn" onclick="startReceive()">● FOGADÁS INDÍTÁSA</button>
+<button class="stop" onclick="stopReceive()">■ LEÁLLÍTÁS ÉS DEKÓDOLÁS</button>
+</div>
+<label>Beérkezett szöveg</label>
+<div id="received" class="output">Még nincs beérkezett adat.</div>
+<p id="recStatus" class="status">Vevő kikapcsolva.</p>
+</div>
+</section>
 
 <div class="panel">
-<h3>📟 Morse-kód</h3>
-<div id="output">Itt jelenik meg a kód...</div>
-<div class="buttons">
-<button class="primary" onclick="playMorse()">▶ LEJÁTSZÁS</button>
-<button class="danger" onclick="stopMorse()">■ LEÁLLÍTÁS</button>
-<button class="secondary" onclick="copyCode()">MÁSOLÁS</button>
+<h3>📡 Kapcsolati információk</h3>
+<div class="output" id="info">
+Moduláció: FSK
+Kódolás: 8 bites UTF-8
+Adatkeret: előtag + szinkron + hossz + adat
+Átviteli mód: egyirányú
 </div>
-<p id="status"><small>Készen áll.</small></p>
 </div>
 
-<footer>MORSE SMS STUDIO · Offline alkalmazás</footer>
+<footer>TELEDATA MODEM · Local audio transmission</footer>
 </main>
 
 <script>
-const morse={
-A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',
-F:'..-.',G:'--.',H:'....',I:'..',J:'.---',
-K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',
-P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',
-U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',
-Z:'--..',
-0:'-----',1:'.----',2:'..---',3:'...--',
-4:'....-',5:'.....',6:'-....',7:'--...',
-8:'---..',9:'----.',
-'.':'.-.-.-',',':'--..--','?':'..--..',
-'!':'-.-.--','/':'-..-.','-':'-....-',
-'(':'-.--.',')':'-.--.-',':':'---...',
-';':'-.-.-.','=':'-...-','+':'.-.-.',
-'@':'.--.-.','"':'.-..-.',"'":'.----.'
-};
+const $=id=>document.getElementById(id);
+let audio=null,osc=null,gain=null,txToken=0;
+let recContext=null,processor=null,stream=null;
+let recording=false,samples=[];
 
-function normalize(text){
- return text.toUpperCase()
- .replace(/Á/g,'A').replace(/É/g,'E')
- .replace(/Í/g,'I').replace(/Ó|Ö|Ő/g,'O')
- .replace(/Ú|Ü|Ű/g,'U');
+function mode(m){
+ $('sender').classList.toggle('hidden',m!=='send');
+ $('receiver').classList.toggle('hidden',m!=='receive');
+ $('sendTab').classList.toggle('active',m==='send');
+ $('receiveTab').classList.toggle('active',m==='receive');
 }
 
-function encode(text){
- return normalize(text).split('').map(ch=>{
-  if(ch===' ')return '/';
-  return morse[ch]||'';
- }).join(' ').replace(/ +\/ +/g,' / ');
+function settings(){
+ const f0=Number($('f0').value);
+ const f1=Number($('f1').value);
+ const rate=Number($('rate').value);
+ if(f0<500||f0>3000||f1<500||f1>3000||f0===f1)
+  throw Error('Érvénytelen frekvencia!');
+ return {f0,f1,period:1/rate};
 }
 
-function convert(){
- document.getElementById('output').textContent=
- encode(document.getElementById('message').value)||'Nincs kódolható szöveg.';
-}
-document.getElementById('message').addEventListener('input',convert);
-
-let audio=null;
-let oscillator=null;
-let gain=null;
-let playing=false;
-let token=0;
-
-function sleep(ms){
- return new Promise(resolve=>setTimeout(resolve,ms));
+function bitsOf(bytes){
+ let bits=[];
+ for(let b of bytes)
+  for(let i=7;i>=0;i--)bits.push((b>>i)&1);
+ return bits;
 }
 
-async function playMorse(){
- stopMorse();
- const myToken=token;
- const text=normalize(document.getElementById('message').value);
- const units=1200/Number(document.getElementById('speed').value);
- const frequency=Number(document.getElementById('freq').value);
+function makePacket(text){
+ const data=new TextEncoder().encode(text);
+ if(data.length>65535)throw Error('Túl hosszú üzenet!');
+ const bytes=[
+  ...Array.from({length:4},(_,i)=>i%2===0?0x55:0xAA),
+  0xD3,
+  (data.length>>8)&255,
+  data.length&255,
+  ...data
+ ];
+ return bitsOf(bytes);
+}
 
- if(!text.trim())return;
-
+async function sendData(){
+ stopSend();
+ const my=txToken;
  try{
+  const s=settings();
+  const text=$('message').value;
+  if(!text)throw Error('Írj be egy üzenetet!');
+  const bits=makePacket(text);
+  $('sendInfo').textContent=bits.join('');
+  $('sendStatus').textContent='Adás előkészítése...';
+
   audio=new (window.AudioContext||window.webkitAudioContext)();
   await audio.resume();
+  if(my!==txToken)return;
 
-  if(myToken!==token)return;
-
-  oscillator=audio.createOscillator();
+  osc=audio.createOscillator();
   gain=audio.createGain();
-  oscillator.type='sine';
-  oscillator.frequency.value=frequency;
+  osc.type='sine';
   gain.gain.value=0;
-  oscillator.connect(gain);
+  osc.connect(gain);
   gain.connect(audio.destination);
-  oscillator.start();
+  osc.start();
 
-  playing=true;
-  document.getElementById('status').textContent='● Morse-adás folyamatban...';
+  const start=audio.currentTime+0.15;
+  const period=s.period;
+  const toneLength=period*0.77;
 
-  async function tone(duration){
-   if(myToken!==token)return false;
-   gain.gain.setTargetAtTime(0.18,audio.currentTime,0.005);
-   await sleep(duration);
-   if(myToken!==token)return false;
-   gain.gain.setTargetAtTime(0,audio.currentTime,0.005);
-   await sleep(units);
-   return myToken===token;
+  $('sendStatus').textContent='● ADÁS FOLYAMATBAN';
+
+  for(let i=0;i<bits.length;i++){
+   if(my!==txToken)return;
+   const t=start+i*period;
+   osc.frequency.setValueAtTime(bits[i]?s.f1:s.f0,t);
+   gain.gain.setValueAtTime(0,t);
+   gain.gain.setValueAtTime(0.16,t+0.001);
+   gain.gain.setValueAtTime(0.16,t+toneLength);
+   gain.gain.setValueAtTime(0,t+toneLength+0.001);
   }
 
-  for(let i=0;i<text.length;i++){
-   if(myToken!==token)break;
+  const duration=bits.length*period+0.4;
+  $('sendStatus').textContent=
+   'Adás folyamatban: '+bits.length+' bit · '+duration.toFixed(1)+' másodperc';
 
-   let ch=text[i];
-
-   if(ch===' '){
-    await sleep(units*4);
-    continue;
-   }
-
-   let code=morse[ch];
-   if(!code)continue;
-
-   for(let j=0;j<code.length;j++){
-    if(myToken!==token)break;
-    let ok=await tone(code[j]==='.'?units:units*3);
-    if(!ok)break;
-   }
-   if(myToken!==token)break;
-   if(i<text.length-1 && text[i+1]!==' ')
-    await sleep(units*2);
-  }
-
-  if(myToken===token){
-   stopMorse();
-   document.getElementById('status').textContent='✓ Az adás befejeződött.';
+  await new Promise(resolve=>setTimeout(resolve,duration*1000));
+  if(my===txToken){
+   $('sendStatus').textContent='✓ Adás befejezve.';
+   stopSend(false);
   }
  }catch(e){
-  stopMorse();
-  document.getElementById('status').textContent='Hanglejátszási hiba: '+e.message;
+  $('sendStatus').textContent='Hiba: '+e.message;
  }
 }
 
-function stopMorse(){
- token++;
- playing=false;
- if(oscillator){
-  try{oscillator.stop()}catch(e){}
-  oscillator=null;
- }
- if(audio){
-  audio.close().catch(()=>{});
-  audio=null;
- }
+function stopSend(increment=true){
+ if(increment)txToken++;
+ if(osc){try{osc.stop()}catch(e){}osc=null}
+ if(audio){audio.close().catch(()=>{});audio=null}
  gain=null;
- document.getElementById('status').textContent='Adás leállítva.';
 }
 
-function copyCode(){
- const code=document.getElementById('output').textContent;
- if(navigator.clipboard){
-  navigator.clipboard.writeText(code).then(()=>{
-   document.getElementById('status').textContent='Morse-kód másolva!';
+function goertzel(data,freq,sr){
+ const n=data.length;
+ const k=Math.round(n*freq/sr);
+ const w=2*Math.PI*k/n;
+ const coeff=2*Math.cos(w);
+ let q0=0,q1=0,q2=0;
+ for(let x of data){
+  q0=coeff*q1-q2+x;
+  q2=q1;q1=q0;
+ }
+ return q1*q1+q2*q2-coeff*q1*q2;
+}
+
+async function startReceive(){
+ if(recording)return;
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({
+   audio:{
+    echoCancellation:false,
+    noiseSuppression:false,
+    autoGainControl:false
+   }
   });
+  recContext=new (window.AudioContext||window.webkitAudioContext)();
+  await recContext.resume();
+  const source=recContext.createMediaStreamSource(stream);
+  processor=recContext.createScriptProcessor(1024,1,1);
+  samples=[];
+  processor.onaudioprocess=e=>{
+   if(recording){
+    const d=e.inputBuffer.getChannelData(0);
+    samples.push(new Float32Array(d));
+   }
+  };
+  source.connect(processor);
+  processor.connect(recContext.destination);
+  recording=true;
+  $('recStatus').textContent='● FOGADÁS AKTÍV – várakozás az adatra.';
+ }catch(e){
+  $('recStatus').textContent='Mikrofonhiba: '+e.message;
  }
 }
-convert();
+
+function decodePacket(data,sr,s){
+ const all=new Float32Array(data.length);
+ let p=0;
+ for(const chunk of data){all.set(chunk,p);p+=chunk.length}
+
+ const periodSamples=Math.round(sr*s.period);
+ const win=Math.floor(sr*s.period*0.65);
+ const offsetStep=Math.max(1,Math.floor(sr*0.001));
+ const sampleTone=(start)=>{
+  if(start<0||start+win>all.length)return null;
+  const part=all.subarray(start,start+win);
+  const a=goertzel(part,s.f0,sr);
+  const b=goertzel(part,s.f1,sr);
+  return a>b?0:1;
+ };
+
+ // Első hang megtalálása
+ let first=-1;
+ const block=Math.floor(sr*0.01);
+ for(let i=0;i+block<all.length;i+=block){
+  let energy=0;
+  for(let j=i;j<i+block;j++)energy+=all[j]*all[j];
+  if(energy/block>0.000015){first=i;break}
+ }
+ if(first<0)throw Error('Nem találtam hangjelet.');
+
+ let best=null,bestScore=-1;
+
+ // Preambulum: 55 AA 55 AA
+ for(let offset=first;offset<first+periodSamples;offset+=offsetStep){
+  let score=0,valid=true;
+  for(let i=0;i<32;i++){
+   const bit=sampleTone(offset+i*periodSamples+Math.floor(sr*0.002));
+   if(bit===null){valid=false;break}
+   const expected=i%2===0?0:1;
+   if(bit===expected)score++;
+  }
+  if(valid&&score>bestScore){
+   bestScore=score;best=offset;
+  }
+ }
+ if(best===null||bestScore<25)
+  throw Error('Nem találtam megfelelő szinkronjelet.');
+
+ let pos=best+32*periodSamples;
+ function readByte(){
+  let b=0;
+  for(let i=0;i<8;i++){
+   const bit=sampleTone(pos+Math.floor(sr*0.002));
+   if(bit===null)throw Error('Hiányos adatkeret.');
+   b=(b<<1)|bit;
+   pos+=periodSamples;
+  }
+  return b;
+ }
+
+ const sync=readByte();
+ if(sync!==0xD3)throw Error('Hibás szinkronjel.');
+
+ const length=(readByte()<<8)|readByte();
+ if(length===0||length>65535)throw Error('Érvénytelen üzenethossz.');
+ if(pos+length*8*periodSamples>all.length)
+  throw Error('A felvétel túl korán véget ért.');
+
+ const bytes=[];
+ for(let i=0;i<length;i++)bytes.push(readByte());
+ return new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(bytes));
+}
+
+async function stopReceive(){
+ if(!recording)return;
+ recording=false;
+ if(processor){processor.disconnect();processor=null}
+ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+ if(recContext){await recContext.close();recContext=null}
+
+ $('recStatus').textContent='Felvétel lezárva. Dekódolás...';
+
+ try{
+  const s=settings();
+  const result=decodePacket(samples,srForSamples,s);
+  $('received').textContent=result;
+  $('recStatus').textContent='✓ Sikeres dekódolás!';
+ }catch(e){
+  $('recStatus').textContent='Dekódolási hiba: '+e.message;
+ }
+ samples=[];
+}
+
+let srForSamples=48000;
+const originalStart=startReceive;
+startReceive=async function(){
+ await originalStart();
+ if(recContext)srForSamples=recContext.sampleRate;
+};
 </script>
 </body>
 </html>
+```
