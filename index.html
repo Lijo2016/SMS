@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morse SMS Studio</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;background:#0b1220;color:#e5e7eb;
+  font-family:Arial,sans-serif;padding:25px;
+}
+main{max-width:850px;margin:auto}
+header{text-align:center;margin:25px 0 35px}
+header h1{font-size:32px;color:#38bdf8;margin:0}
+header p{color:#94a3b8}
+.panel{
+ background:#151f31;border:1px solid #29384f;
+ border-radius:15px;padding:22px;margin-bottom:18px;
+}
+label{display:block;color:#a5b4fc;margin-bottom:10px}
+textarea{
+ width:100%;height:130px;resize:vertical;
+ background:#0b1220;color:white;border:1px solid #34445e;
+ border-radius:9px;padding:15px;font-size:17px;
+ outline:none;
+}
+textarea:focus{border-color:#38bdf8}
+input[type=range]{width:100%;accent-color:#38bdf8}
+.value{color:#38bdf8;font-weight:bold}
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:25px}
+button{
+ border:0;border-radius:9px;padding:13px 20px;
+ font-size:15px;font-weight:bold;cursor:pointer;
+}
+.primary{background:#0284c7;color:white}
+.secondary{background:#334155;color:white}
+.danger{background:#991b1b;color:white}
+.buttons{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+#output{
+ min-height:100px;background:#0b1220;padding:17px;
+ border-radius:9px;color:#38bdf8;font-size:21px;
+ line-height:1.8;overflow-wrap:anywhere;
+ font-family:monospace;
+}
+small{color:#94a3b8}
+footer{text-align:center;color:#64748b;margin:25px}
+@media(max-width:550px){.settings{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>📡 MORSE SMS STUDIO</h1>
+<p>Szöveg → Morse-kód → Hangjel</p>
+</header>
+
+<div class="panel">
+<label>SMS / Üzenet szövege</label>
+<textarea id="message" placeholder="Írd ide az üzenetedet...">HELLO WORLD</textarea>
+<div class="buttons">
+<button class="secondary" onclick="convert()">Kódolás</button>
+<button class="secondary" onclick="document.getElementById('message').value='';convert()">Törlés</button>
+</div>
+</div>
+
+<div class="panel">
+<h3>⚙️ Hangbeállítások</h3>
+<div class="settings">
+<div>
+<label>Frekvencia: <span class="value" id="freqValue">600 Hz</span></label>
+<input id="freq" type="range" min="100" max="2000" value="600" oninput="freqValue.textContent=this.value+' Hz'">
+</div>
+<div>
+<label>Sebesség: <span class="value" id="speedValue">15 WPM</span></label>
+<input id="speed" type="range" min="5" max="40" value="15" oninput="speedValue.textContent=this.value+' WPM'">
+</div>
+</div>
+<p><small>WPM = szó/perc. Nagyobb érték = gyorsabb Morse-adás.</small></p>
+</div>
+
+<div class="panel">
+<h3>📟 Morse-kód</h3>
+<div id="output">Itt jelenik meg a kód...</div>
+<div class="buttons">
+<button class="primary" onclick="playMorse()">▶ LEJÁTSZÁS</button>
+<button class="danger" onclick="stopMorse()">■ LEÁLLÍTÁS</button>
+<button class="secondary" onclick="copyCode()">MÁSOLÁS</button>
+</div>
+<p id="status"><small>Készen áll.</small></p>
+</div>
+
+<footer>MORSE SMS STUDIO · Offline alkalmazás</footer>
+</main>
+
+<script>
+const morse={
+A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',
+F:'..-.',G:'--.',H:'....',I:'..',J:'.---',
+K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',
+P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',
+U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',
+Z:'--..',
+0:'-----',1:'.----',2:'..---',3:'...--',
+4:'....-',5:'.....',6:'-....',7:'--...',
+8:'---..',9:'----.',
+'.':'.-.-.-',',':'--..--','?':'..--..',
+'!':'-.-.--','/':'-..-.','-':'-....-',
+'(':'-.--.',')':'-.--.-',':':'---...',
+';':'-.-.-.','=':'-...-','+':'.-.-.',
+'@':'.--.-.','"':'.-..-.',"'":'.----.'
+};
+
+function normalize(text){
+ return text.toUpperCase()
+ .replace(/Á/g,'A').replace(/É/g,'E')
+ .replace(/Í/g,'I').replace(/Ó|Ö|Ő/g,'O')
+ .replace(/Ú|Ü|Ű/g,'U');
+}
+
+function encode(text){
+ return normalize(text).split('').map(ch=>{
+  if(ch===' ')return '/';
+  return morse[ch]||'';
+ }).join(' ').replace(/ +\/ +/g,' / ');
+}
+
+function convert(){
+ document.getElementById('output').textContent=
+ encode(document.getElementById('message').value)||'Nincs kódolható szöveg.';
+}
+document.getElementById('message').addEventListener('input',convert);
+
+let audio=null;
+let oscillator=null;
+let gain=null;
+let playing=false;
+let token=0;
+
+function sleep(ms){
+ return new Promise(resolve=>setTimeout(resolve,ms));
+}
+
+async function playMorse(){
+ stopMorse();
+ const myToken=token;
+ const text=normalize(document.getElementById('message').value);
+ const units=1200/Number(document.getElementById('speed').value);
+ const frequency=Number(document.getElementById('freq').value);
+
+ if(!text.trim())return;
+
+ try{
+  audio=new (window.AudioContext||window.webkitAudioContext)();
+  await audio.resume();
+
+  if(myToken!==token)return;
+
+  oscillator=audio.createOscillator();
+  gain=audio.createGain();
+  oscillator.type='sine';
+  oscillator.frequency.value=frequency;
+  gain.gain.value=0;
+  oscillator.connect(gain);
+  gain.connect(audio.destination);
+  oscillator.start();
+
+  playing=true;
+  document.getElementById('status').textContent='● Morse-adás folyamatban...';
+
+  async function tone(duration){
+   if(myToken!==token)return false;
+   gain.gain.setTargetAtTime(0.18,audio.currentTime,0.005);
+   await sleep(duration);
+   if(myToken!==token)return false;
+   gain.gain.setTargetAtTime(0,audio.currentTime,0.005);
+   await sleep(units);
+   return myToken===token;
+  }
+
+  for(let i=0;i<text.length;i++){
+   if(myToken!==token)break;
+
+   let ch=text[i];
+
+   if(ch===' '){
+    await sleep(units*4);
+    continue;
+   }
+
+   let code=morse[ch];
+   if(!code)continue;
+
+   for(let j=0;j<code.length;j++){
+    if(myToken!==token)break;
+    let ok=await tone(code[j]==='.'?units:units*3);
+    if(!ok)break;
+   }
+   if(myToken!==token)break;
+   if(i<text.length-1 && text[i+1]!==' ')
+    await sleep(units*2);
+  }
+
+  if(myToken===token){
+   stopMorse();
+   document.getElementById('status').textContent='✓ Az adás befejeződött.';
+  }
+ }catch(e){
+  stopMorse();
+  document.getElementById('status').textContent='Hanglejátszási hiba: '+e.message;
+ }
+}
+
+function stopMorse(){
+ token++;
+ playing=false;
+ if(oscillator){
+  try{oscillator.stop()}catch(e){}
+  oscillator=null;
+ }
+ if(audio){
+  audio.close().catch(()=>{});
+  audio=null;
+ }
+ gain=null;
+ document.getElementById('status').textContent='Adás leállítva.';
+}
+
+function copyCode(){
+ const code=document.getElementById('output').textContent;
+ if(navigator.clipboard){
+  navigator.clipboard.writeText(code).then(()=>{
+   document.getElementById('status').textContent='Morse-kód másolva!';
+  });
+ }
+}
+convert();
+</script>
+</body>
+</html>
